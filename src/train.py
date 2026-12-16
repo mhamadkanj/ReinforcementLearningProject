@@ -1,4 +1,59 @@
-"""Step 6: train the DQN agent and save the best model.
+"""Step 6: train the DQN agent on the agent photos, and check it on the validation photos.
 
-TO DO: the code for this step goes here.
+Run:  python src/train.py
 """
+import argparse
+import json
+import time
+
+import numpy as np
+import torch
+
+import dqn
+from config import MODELS_DIR
+from env import CropEnv
+from viz import plot_dqn_training
+
+
+def play_all(env, agent):
+    """Play every photo without random actions. Return, for each photo: correct, reward, steps."""
+    results = [dqn.play_images(env, agent, [i]) for i in range(len(env.labels))]
+    correct, reward, steps = (np.array(column) for column in zip(*results))
+    return correct.astype(bool), reward, steps
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--steps", type=int, default=150_000)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--name", default="dqn")
+    args = parser.parse_args()
+
+    env, val = CropEnv("agent"), CropEnv("val")
+    agent = dqn.DQNAgent(seed=args.seed)
+    val_full = val.probs[:, 0].argmax(1) == val.labels           # right or wrong on the full photo
+    train_full = env.probs[:, 0].argmax(1) == env.labels
+    print(f"Full images: agent photos {train_full.mean():.2%} | validation {val_full.mean():.2%}  <- to beat")
+
+    history, best, start = [], 0.0, time.time()
+
+    def check(step, epsilon, loss):
+        global best
+        train_ok, _, _ = play_all(env, agent)
+        ok, reward, steps = play_all(val, agent)
+        fixed, broken = int((ok & ~val_full).sum()), int((~ok & val_full).sum())
+        history.append(dict(step=step, epsilon=epsilon, loss=loss, train_acc=float(train_ok.mean()),
+                            val_acc=float(ok.mean()), val_reward=float(reward.mean()),
+                            val_steps=float(steps.mean()), fixed=fixed, broken=broken))
+        saved = ""
+        if ok.mean() > best:                                     # keep the best version on validation
+            best, saved = ok.mean(), " <- best, saved"
+            torch.save(agent.q.state_dict(), MODELS_DIR / f"{args.name}.pt")
+        print(f"step {step:6d} | loss {loss:.3f} | agent photos {train_ok.mean():.2%} | validation {ok.mean():.2%} | "
+              f"fixed {fixed}, broken {broken} | {steps.mean():.1f} steps | {time.time() - start:.0f}s{saved}", flush=True)
+        (MODELS_DIR / f"{args.name}_history.json").write_text(json.dumps(history))
+
+    dqn.train(env, agent, np.arange(len(env.labels)), args.steps, check_every=args.steps // 15, check=check)
+
+    print(f"\nBest validation accuracy: {best:.2%} (full images: {val_full.mean():.2%})")
+    plot_dqn_training(history, float(val_full.mean()), f"6_{args.name}_training.png")

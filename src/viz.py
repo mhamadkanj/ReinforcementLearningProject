@@ -99,3 +99,28 @@ def plot_fixed_examples(df, chosen, best, probs):
             axes[row, c].set_title(f"{start}: {CLASSES[p.argmax()]} {p.max():.0%}", color=color)
             axes[row, c].axis("off")
     save(fig, "3_fixed_examples.png")
+# ---------- Step 6 ----------
+def plot_dqn_training(history, baseline, name):
+    steps = [h["step"] for h in history]
+    fig, axes = plt.subplots(2, 2, figsize=(12, 7))
+    (accuracy, reward), (changes, learning) = axes
+    accuracy.plot(steps, [100 * h["train_acc"] for h in history], "o-", color="silver", label="agent photos (training)")
+    accuracy.plot(steps, [100 * h["val_acc"] for h in history], "o-", label="validation")
+    accuracy.axhline(100 * baseline, color="red", linestyle="--", label="full image, validation (to beat)")
+    accuracy.set(title="Accuracy (%)")
+    reward.plot(steps, [h["val_reward"] for h in history], "o-")
+    reward.set(title="Mean reward on validation")
+    changes.plot(steps, [h["fixed"] for h in history], "o-", color="green", label="mistakes corrected")
+    changes.plot(steps, [h["broken"] for h in history], "o-", color="red", label="correct photos broken")
+    changes.set(title="Validation photos changed by the agent")
+    learning.plot(steps, [h["loss"] for h in history], "o-", label="loss")
+    learning.set(title="Loss (left) and epsilon (right)")
+    right = learning.twinx()
+    right.plot(steps, [h["epsilon"] for h in history], "--", color="orange")
+    right.set_ylim(0, 1.05)
+    for ax in axes.flat:
+        ax.set_xlabel("training steps")
+        ax.grid(alpha=0.3)
+    accuracy.legend()
+    changes.legend()
+    save(fig, name)
