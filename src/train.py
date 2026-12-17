@@ -33,11 +33,18 @@ if __name__ == "__main__":
     parser.add_argument("--hidden", type=int, default=128)
     parser.add_argument("--dropout", type=float, default=0.0)
     parser.add_argument("--weight-decay", type=float, default=0.0)
+    parser.add_argument("--lr", type=float, default=3e-4, help="learning rate")
+    parser.add_argument("--gamma", type=float, default=0.99)
+    parser.add_argument("--max-steps", type=int, default=10, help="stop rule A, also on validation and test")
+    parser.add_argument("--step-cost", type=float, default=0.03, help="reward: cost of each move")
     args = parser.parse_args()
+    # Saved so that evaluate.py plays with the same maximum number of steps
+    (MODELS_DIR / f"{args.name}_settings.json").write_text(json.dumps(vars(args), indent=1))
 
-    env, val = CropEnv("agent", stop=args.stop, patience=args.patience), CropEnv("val")
-    agent = dqn.DQNAgent(seed=args.seed, double=not args.classic, hidden=args.hidden,
-                         dropout=args.dropout, weight_decay=args.weight_decay)
+    env = CropEnv("agent", stop=args.stop, patience=args.patience, max_steps=args.max_steps, step_cost=args.step_cost)
+    val = CropEnv("val", max_steps=args.max_steps, step_cost=args.step_cost)
+    agent = dqn.DQNAgent(seed=args.seed, double=not args.classic, hidden=args.hidden, dropout=args.dropout,
+                         weight_decay=args.weight_decay, lr=args.lr, gamma=args.gamma)
     val_full = val.probs[:, 0].argmax(1) == val.labels           # right or wrong on the full photo
     train_full = env.probs[:, 0].argmax(1) == env.labels
     print(f"Full images: agent photos {train_full.mean():.2%} | validation {val_full.mean():.2%}  <- to beat")
@@ -53,7 +60,8 @@ if __name__ == "__main__":
         fixed, broken = int((ok & ~val_full).sum()), int((~ok & val_full).sum())
         history.append(dict(step=step, epsilon=epsilon, loss=loss, train_acc=float(train_ok.mean()),
                             val_acc=float(ok.mean()), val_reward=float(reward.mean()),
-                            val_steps=float(steps.mean()), fixed=fixed, broken=broken))
+                            val_steps=float(steps.mean()), fixed=fixed, broken=broken,
+                            seconds=time.time() - start))
         saved = ""
         if ok.mean() > best:                                     # keep the best version on validation
             best, saved = ok.mean(), " <- best, saved"
