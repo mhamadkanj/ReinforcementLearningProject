@@ -42,6 +42,15 @@ def final_windows(env, agent):
     return np.array(windows), np.array(steps)
 
 
+class RandomAgent:
+    """Plays a random action at each step, like the random agent of env.py (step 4)."""
+    def __init__(self, rng):
+        self.rng = rng
+
+    def act(self, obs, valid):
+        return int(self.rng.integers(len(valid)))
+
+
 def chance(fixed, broken):
     """Exact McNemar test: the probability of a difference this big by luck alone."""
     n, k = fixed + broken, min(fixed, broken)
@@ -54,16 +63,20 @@ if __name__ == "__main__":
     parser.add_argument("--split", default="val", choices=["val", "test"])
     args = parser.parse_args()
 
-    env, agent = CropEnv(args.split), load_agent(args.name)
+    settings_file = MODELS_DIR / f"{args.name}_settings.json"
+    settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
+    env, agent = CropEnv(args.split, max_steps=settings.get("max_steps", 10)), load_agent(args.name)
     labels, n = env.labels, len(env.labels)
     images, predictions = np.arange(n), env.probs.argmax(2)
     chosen, steps = final_windows(env, agent)
+    random_windows, random_steps = final_windows(env, RandomAgent(np.random.default_rng(0)))   # as in env.py
     rng = np.random.default_rng(0)
     answers = {
         "Random window": predictions[images, rng.integers(35, size=n)],
         "Centre 80%": predictions[:, INDEX[(8, 1, 1)]],
         "Most confident window": predictions[images, env.probs.max(2).argmax(1)],
         "Full image": predictions[:, 0],
+        "Random agent": predictions[images, random_windows],
         "DQN agent": predictions[images, chosen],
     }
 
@@ -83,10 +96,17 @@ if __name__ == "__main__":
     print(f"Probability of such a difference by luck: {p_value:.1%}",
           "-> not a proven difference" if p_value >= 0.05 else
           "-> DQN is really better" if fixed > broken else "-> DQN is really worse")
-    print(f"Mean number of steps: {steps.mean():.1f} | photos kept in full: {(chosen == 0).mean():.1%}\n")
+    print(f"Mean number of steps: DQN {steps.mean():.1f}, random agent {random_steps.mean():.1f} | "
+          f"photos kept in full by DQN: {(chosen == 0).mean():.1%}")
+    history = json.loads((MODELS_DIR / f"{args.name}_history.json").read_text())
+    seconds = history[-1].get("seconds")
+    training_time = None if seconds is None else seconds / 60
+    print("Training time:", "not saved (trained before this version)" if training_time is None
+          else f"{training_time:.1f} min", "\n")
     print(classification_report(labels, answers["DQN agent"], target_names=CLASSES, digits=3, zero_division=0))
 
-    results["summary"] = dict(oracle=oracle, fixed=fixed, broken=broken, p_value=p_value, steps=float(steps.mean()))
+    results["summary"] = dict(oracle=oracle, fixed=fixed, broken=broken, p_value=p_value, steps=float(steps.mean()),
+                              random_agent_steps=float(random_steps.mean()), training_minutes=training_time)
     out = ROOT / "results" / f"8_{args.split}_{args.name}.json"
     out.write_text(json.dumps(results, indent=2))
 

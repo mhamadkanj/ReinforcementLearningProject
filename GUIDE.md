@@ -99,12 +99,16 @@ Never run `python src/classifier.py` without `--report`. It would train the clas
 | `small_dropout` | The same, with a network 4 times narrower |
 | `stop_B` | Stop rule B in training |
 | `stop_C` | Stop rule C in training |
+| `lr_1e-4`, `lr_1e-3` | Learning rate (base: 3e-4) |
+| `gamma_0.95` | Gamma (base: 0.99) |
+| `max_steps_5`, `max_steps_20` | Maximum number of steps, rule A (base: 10). Also used on validation and test |
+| `step_cost_0.01`, `step_cost_0.06` | Reward: the cost of each move (base: 0.03) |
 
 ```
 python src/experiments.py
 ```
 
-It runs 12 trainings (6 versions x 2 random seeds) of about 5 minutes each, so about 1 hour. If you stop it, run it again: finished trainings are kept.
+It runs 26 trainings (13 versions x 2 random seeds) of about 5 minutes each, so about 2 hours 10 minutes. If you stop it, run it again: finished trainings are kept.
 
 **The stop rules: when does an episode end?** The agent can always stop with "select". The project description (part 5.6) asks to study three more rules:
 
@@ -125,9 +129,9 @@ To try another limit than 2 steps, add for example `"stop_C3": ["--stop", "C", "
 - **agent photos:** if it is much higher than validation, the agent memorises (overfitting).
 - **fixed / broken:** mistakes corrected / correct photos spoiled. We want fixed > broken.
 
-**How to choose:** take the version with the best validation in this table. The table uses the mean of the last 5 checks of 2 trainings, because one good check can be luck. Then, in this version, take seed 0 or 1, whichever has the better `Best validation accuracy`. Its name is, for example, `dropout_0`.
+**How to choose:** take the version with the best validation in this table. The table uses the mean of the last 5 checks of 2 trainings, because one good check can be luck. Then, in this version, take seed 0 or 1, whichever has the better `Best validation accuracy`: the column `best seed` of the table gives it, for example `dropout_0`.
 
-If no version beats 92.39%, this is still a result. Other ideas to try, one at a time: a different step cost (`STEP_COST` in `env.py`), fewer steps (`--steps 80000`), or a smaller learning rate (`lr` in `dqn.py`). To run `experiments.py` again after such a change, first add a new version name, or the old trainings are kept.
+If no version beats 92.39%, this is still a result. Other ideas to try, one at a time: fewer training steps (`--steps 80000`), or a combination of the best settings found in the table. To run `experiments.py` again after such a change, first add a new version name, or the old trainings are kept.
 
 ## 7. Step 8: final results
 

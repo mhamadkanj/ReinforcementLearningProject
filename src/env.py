@@ -23,9 +23,9 @@ class CropEnv(gym.Env):
     C: A, or after `patience` steps without beating the best result of the episode.
     B and C use the true class, so they are allowed in training only, never to measure a result.
     """
-    def __init__(self, split="agent", max_steps=MAX_STEPS, stop="A", patience=PATIENCE):
+    def __init__(self, split="agent", max_steps=MAX_STEPS, stop="A", patience=PATIENCE, step_cost=STEP_COST):
         self.probs, self.features, self.labels = load_cache(split)
-        self.max_steps, self.stop, self.patience = max_steps, stop, patience
+        self.max_steps, self.stop, self.patience, self.step_cost = max_steps, stop, patience, step_cost
         self.action_space = gym.spaces.Discrete(len(ACTIONS))                     # 6 actions
         self.observation_space = gym.spaces.Box(0, np.inf, (512,), np.float32)
 
@@ -66,7 +66,7 @@ class CropEnv(gym.Env):
 
         reward = after - before                                     # did the crop help?
         if name != "select":
-            reward -= STEP_COST                                     # each move costs a little
+            reward -= self.step_cost                                # each move costs a little
         done = name == "select" or self.steps >= self.max_steps
         if self.stop in ("B", "C") and self.waiting >= self.patience:
             done = True
