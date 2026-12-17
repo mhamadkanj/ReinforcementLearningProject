@@ -15,12 +15,13 @@ N_FEATURES, N_ACTIONS = 512, 6
 # ---------- PART 1: the network, the memory and the choice of an action ----------
 class QNetwork(nn.Module):
     """512 features of the crop -> 6 Q-values, one per action."""
-    def __init__(self):
+    def __init__(self, hidden=128, dropout=0.0):
         super().__init__()
         self.layers = nn.Sequential(
-            nn.Linear(N_FEATURES, 128), nn.ReLU(),
-            nn.Linear(128, 128), nn.ReLU(),
-            nn.Linear(128, N_ACTIONS),
+            nn.Dropout(dropout),                         # hides some features at random while learning
+            nn.Linear(N_FEATURES, hidden), nn.ReLU(),
+            nn.Linear(hidden, hidden), nn.ReLU(),
+            nn.Linear(hidden, N_ACTIONS),
         )
 
     def forward(self, obs):
@@ -51,12 +52,13 @@ class ReplayBuffer:
 
 
 class DQNAgent:
-    def __init__(self, seed=0, lr=3e-4, gamma=0.99, buffer_size=50_000, batch=64, double=True):
+    def __init__(self, seed=0, lr=3e-4, gamma=0.99, buffer_size=50_000, batch=64, double=True,
+                 hidden=128, dropout=0.0, weight_decay=0.0):
         torch.manual_seed(seed)
         self.rng = np.random.default_rng(seed)
-        self.q = QNetwork()                              # the network that learns
+        self.q = QNetwork(hidden, dropout).eval()        # the network that learns
         self.target = copy.deepcopy(self.q)              # a slower copy, used to compute the targets
-        self.optimizer = torch.optim.Adam(self.q.parameters(), lr=lr)
+        self.optimizer = torch.optim.AdamW(self.q.parameters(), lr=lr, weight_decay=weight_decay)
         self.memory = ReplayBuffer(buffer_size)
         self.gamma, self.batch, self.double = gamma, batch, double
 
@@ -74,7 +76,9 @@ class DQNAgent:
     def learn(self):
         """One small correction of the network, from 64 steps taken from the memory."""
         obs, action, reward, next_obs, next_valid, done = self.memory.sample(self.batch, self.rng)
+        self.q.train()                                                        # dropout on
         predicted = self.q(obs).gather(1, action[:, None])[:, 0]              # Q(s, a)
+        self.q.eval()                                                         # dropout off
         with torch.no_grad():
             next_q = self.target(next_obs).masked_fill(~next_valid, -1e9)     # Q(s', a') of the slow copy
             if self.double:                                                   # Double DQN

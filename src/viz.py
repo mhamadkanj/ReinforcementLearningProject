@@ -30,6 +30,8 @@ def plot_class_balance(counts):
     counts.plot.bar(ax=ax, rot=0, title="Images per class in each split")
     ax.set_ylabel("images")
     save(fig, "1_class_balance.png")
+
+
 # ---------- Step 2 ----------
 def plot_training_curves(history):
     epochs = [h["epoch"] for h in history]
@@ -53,6 +55,8 @@ def plot_confusion_matrix(cm):
     ax.set_yticks(range(len(CLASSES)), CLASSES)
     ax.set(title="Confusion matrix (validation, full images)", xlabel="predicted class", ylabel="true class")
     save(fig, "2_confusion_matrix.png")
+
+
 # ---------- Step 3 ----------
 def plot_windows(image, path):
     """Top: the window on the photo. Bottom: what the classifier receives."""
@@ -70,6 +74,8 @@ def plot_windows(image, path):
         axes[0, c].axis("off")
         axes[1, c].axis("off")
     save(fig, "3_windows.png")
+
+
 def plot_headroom(scores):
     fig, ax = plt.subplots(figsize=(9, 3.8))
     names, values = list(scores), [100 * v for v in scores.values()]
@@ -99,6 +105,8 @@ def plot_fixed_examples(df, chosen, best, probs):
             axes[row, c].set_title(f"{start}: {CLASSES[p.argmax()]} {p.max():.0%}", color=color)
             axes[row, c].axis("off")
     save(fig, "3_fixed_examples.png")
+
+
 # ---------- Step 6 ----------
 def plot_dqn_training(history, baseline, name):
     steps = [h["step"] for h in history]

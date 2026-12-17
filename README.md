@@ -14,7 +14,9 @@ ECE 2026, project proposed by Dr. Nisrine Zougagh.
 | **Full image (the baseline to beat)** | **92.39%** |
 | Perfect choice (oracle, uses the true label) | 98.05% |
 
-A good window exists for 119 of the 160 mistakes made on full images. The DQN agent is not trained yet.
+A good window exists for 119 of the 160 mistakes made on full images. The first DQN agent reaches 92.53% at its best check and 92.20% on average over its last 5 checks, so it does not clearly beat the full image yet. Improving it is the goal of step 7.
+
+**New in the project? Read [GUIDE.md](GUIDE.md).**
 
 ![Mistakes corrected by a well-chosen window](results/figures/3_fixed_examples.png)
 
@@ -43,9 +45,11 @@ Always from the main folder of the project, in this order:
 | 3. Windows | `python src/windows.py` | ready |
 | 3. Window cache | `python src/cache.py val`, then `python src/cache.py agent` | ready |
 | 3. Can cropping help? | `python src/oracle.py` | ready |
-| 4. Environment | `python src/env.py` | to do |
-| 5-6. Train DQN | `python src/train.py` | to do |
-| 8. Final results | `python src/evaluate.py` | to do |
+| 4. Environment | `python src/env.py`, then `python src/gif.py` | ready |
+| 5. DQN agent, small test | `python src/dqn.py` | ready |
+| 6. Train DQN | `python src/train.py` | ready |
+| 7. Experiments | `python src/experiments.py` | code ready, to run |
+| 8. Final results | `python src/evaluate.py --name <agent> --split test` | code ready, to run once |
 
 The trained classifier is already in `results/models/classifier.pt`. Running `python src/classifier.py` without `--report` trains it again (about 1 hour without a GPU) and replaces it.
 

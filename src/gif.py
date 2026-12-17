@@ -46,7 +46,7 @@ def make_gif(photo, true_class, frames, name, seconds=1.2):
         ax[2].set(xlim=(0, 1), title=f"answer: {CLASSES[f['probs'].argmax()]} (true: {true_class})")
         ax[2].invert_yaxis()
         if columns == 4:
-            ax[3].barh(ACTIONS, f["q"], color=["tab:blue" if i == np.argmax(f["q"]) else "silver" for i in range(6)])
+            ax[3].barh(ACTIONS, f["q"], color=["tab:blue" if i == np.nanargmax(f["q"]) else "silver" for i in range(6)])
             ax[3].set_title("Q-value of each action")
             ax[3].invert_yaxis()
         ax[0].axis("off")

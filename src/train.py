@@ -27,10 +27,17 @@ if __name__ == "__main__":
     parser.add_argument("--steps", type=int, default=150_000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--name", default="dqn")
+    parser.add_argument("--classic", action="store_true", help="classic DQN instead of Double DQN")
+    parser.add_argument("--stop", default="A", choices=["A", "B", "C"], help="stop rule, in training only")
+    parser.add_argument("--patience", type=int, default=2, help="for the stop rules B and C")
+    parser.add_argument("--hidden", type=int, default=128)
+    parser.add_argument("--dropout", type=float, default=0.0)
+    parser.add_argument("--weight-decay", type=float, default=0.0)
     args = parser.parse_args()
 
-    env, val = CropEnv("agent"), CropEnv("val")
-    agent = dqn.DQNAgent(seed=args.seed)
+    env, val = CropEnv("agent", stop=args.stop, patience=args.patience), CropEnv("val")
+    agent = dqn.DQNAgent(seed=args.seed, double=not args.classic, hidden=args.hidden,
+                         dropout=args.dropout, weight_decay=args.weight_decay)
     val_full = val.probs[:, 0].argmax(1) == val.labels           # right or wrong on the full photo
     train_full = env.probs[:, 0].argmax(1) == env.labels
     print(f"Full images: agent photos {train_full.mean():.2%} | validation {val_full.mean():.2%}  <- to beat")
@@ -39,7 +46,9 @@ if __name__ == "__main__":
 
     def check(step, epsilon, loss):
         global best
+        env.stop = "A"                                           # B and C use the true class: not for measuring
         train_ok, _, _ = play_all(env, agent)
+        env.stop = args.stop
         ok, reward, steps = play_all(val, agent)
         fixed, broken = int((ok & ~val_full).sum()), int((~ok & val_full).sum())
         history.append(dict(step=step, epsilon=epsilon, loss=loss, train_acc=float(train_ok.mean()),
